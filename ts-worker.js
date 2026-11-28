@@ -193,28 +193,43 @@ self.onmessage = async (e) => {
     }
 
     try {
-      const response = await ipn.fetch({ url: payload.url, method: 'GET' });
-      const contentType = response.headers.find(([name]) => name.toLowerCase() === 'content-type');
-      if (!contentType || !/^\s*(text\/html|application\/xhtml\+xml)(?:\s*;|\s*$)/i.test(contentType[1])) {
-        response.cancel();
-        throw new Error('Only HTML pages can be previewed.');
+      const method = payload.method.toUpperCase();
+      const headers = payload.headers.filter(([name]) =>
+        !['cookie', 'host', 'origin', 'referer'].includes(name.toLowerCase())
+      );
+      const request = { url: payload.url, method, headers };
+      if (payload.body != null && !['GET', 'HEAD'].includes(method)) {
+        request.body = new Uint8Array(payload.body);
       }
-
-      const decoder = new TextDecoder();
-      let html = '';
+      const response = await ipn.fetch(request);
+      const chunks = [];
       let size = 0;
       while (true) {
         const chunk = await response.read();
         if (chunk === null) break;
         size += chunk.byteLength;
-        if (size > 5 * 1024 * 1024) {
+        if (size > 50 * 1024 * 1024) {
           response.cancel();
-          throw new Error('Page exceeds the 5 MB limit.');
+          throw new Error('Response exceeds the 50 MB limit.');
         }
-        html += decoder.decode(chunk, { stream: true });
+        chunks.push(chunk);
       }
-      html += decoder.decode();
-      postMessage({ type: 'fetch_result', id, ok: true, status: response.status, html });
+      const body = new Uint8Array(size);
+      let offset = 0;
+      for (const chunk of chunks) {
+        body.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      postMessage({
+        type: 'fetch_result',
+        id,
+        ok: true,
+        status: response.status,
+        statusText: response.statusText,
+        url: response.url,
+        headers: response.headers,
+        body: body.buffer
+      }, [body.buffer]);
 
     } catch (err) {
       postMessage({

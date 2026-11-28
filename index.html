@@ -28,8 +28,8 @@
       <input id="urlInput" type="text" placeholder="http://100.x.x.x">
       <button id="goBtn" type="button">Open</button>
     </div>
-    <div id="notice">Read-only preview: scripts, forms, links, and external resources are disabled. Log in again after reloading or closing the page.</div>
-    <iframe id="browserFrame" sandbox="" referrerpolicy="no-referrer" title="Read-only page preview"></iframe>
+    <div id="notice">Experimental proxy: scripts and forms are enabled. Sites can access this app and your Tailnet; only open trusted sites. Cookies, WebSockets and some applications may not work.</div>
+    <iframe id="browserFrame" sandbox="allow-scripts allow-forms allow-same-origin allow-modals allow-downloads" referrerpolicy="no-referrer" title="Tailnet page"></iframe>
   </div>
   <script>
     const status = document.getElementById('status');
@@ -37,18 +37,59 @@
     const urlInput = document.getElementById('urlInput');
     const loginLink = document.getElementById('loginLink');
     const frame = document.getElementById('browserFrame');
-    const worker = new Worker('./ts-worker.js?v=2');
+    const worker = new Worker('./ts-worker.js?v=3');
+    const token = crypto.randomUUID();
     let connected = false;
-    let nextId = 0;
+    let proxyReady = false;
 
     if ('serviceWorker' in navigator) {
-      const appScope = new URL('./', location.href).href;
-      navigator.serviceWorker.getRegistrations()
-        .then(registrations => Promise.all(
-          registrations.filter(registration => registration.scope === appScope)
-            .map(registration => registration.unregister())
-        ))
-        .catch(error => console.error('Could not unregister the old service worker:', error));
+      navigator.serviceWorker.addEventListener('message', event => {
+        if (!event.data || event.data.type !== 'PROXY_FETCH' || event.data.token !== token || !event.ports[0]) return;
+        const port = event.ports[0];
+        const id = crypto.randomUUID();
+        const handler = message => {
+          if (message.data.type !== 'fetch_result' || message.data.id !== id) return;
+          worker.removeEventListener('message', handler);
+          clearTimeout(timeout);
+          if (event.data.payload.destination === 'iframe') {
+            showStatus(message.data.ok ? 'HTTP ' + message.data.status : 'Request failed: ' + message.data.error);
+          }
+          port.postMessage(message.data);
+          port.close();
+        };
+        const timeout = setTimeout(() => {
+          worker.removeEventListener('message', handler);
+          if (event.data.payload.destination === 'iframe') showStatus('Request timed out');
+          port.postMessage({ ok: false, error: 'Request timed out.' });
+          port.close();
+        }, 30000);
+        worker.addEventListener('message', handler);
+        worker.postMessage({ type: 'fetch', id, payload: event.data.payload });
+      });
+
+      const serviceWorkerUrl = new URL('./sw.js?v=5', location.href).href;
+      navigator.serviceWorker.register(serviceWorkerUrl).then(async () => {
+        await new Promise((resolve, reject) => {
+          const check = () => {
+            if (navigator.serviceWorker.controller?.scriptURL !== serviceWorkerUrl) return;
+            clearTimeout(timeout);
+            navigator.serviceWorker.removeEventListener('controllerchange', check);
+            resolve();
+          };
+          const timeout = setTimeout(() => {
+            navigator.serviceWorker.removeEventListener('controllerchange', check);
+            reject(new Error('Service worker activation timed out.'));
+          }, 10000);
+          navigator.serviceWorker.addEventListener('controllerchange', check);
+          check();
+        });
+        proxyReady = true;
+      }).catch(error => {
+        showStatus('Proxy error: ' + error.message);
+        console.error('Service worker registration failed:', error);
+      });
+    } else {
+      showStatus('Service workers are unavailable; use HTTPS or localhost');
     }
 
     function showStatus(message) {
@@ -69,22 +110,6 @@
         loginLink.href = data.url;
         loginLink.hidden = false;
         showStatus('Open the login link');
-      } else if (data.type === 'fetch_result') {
-        if (data.id !== nextId) return;
-        if (!data.ok) {
-          showStatus('Request failed: ' + data.error);
-          return;
-        }
-        showStatus('HTTP ' + data.status);
-        const template = document.createElement('template');
-        template.innerHTML = data.html;
-        template.content.querySelectorAll('script, iframe, frame, object, embed, meta, base, link, form').forEach(element => element.remove());
-        template.content.querySelectorAll('*').forEach(element => {
-          element.removeAttribute('href');
-          element.removeAttribute('xlink:href');
-        });
-        const csp = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
-        frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="' + csp + '">' + template.innerHTML;
       }
     });
 
@@ -101,6 +126,10 @@
         showStatus('Connect to Tailscale first');
         return;
       }
+      if (!proxyReady) {
+        showStatus('Proxy is not ready; reload the page if this persists');
+        return;
+      }
       let value = urlInput.value.trim();
       if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = 'http://' + value;
       let url;
@@ -114,9 +143,9 @@
         return;
       }
       urlInput.value = url.href;
-      frame.srcdoc = '';
       showStatus('Loading...');
-      worker.postMessage({ type: 'fetch', id: ++nextId, payload: { url: url.href } });
+      const prefix = new URL('./tailnet-proxy/', location.href).pathname;
+      frame.src = prefix + token + '/' + url.protocol.slice(0, -1) + '/' + encodeURIComponent(url.host) + url.pathname + url.search + url.hash;
     }
 
     document.getElementById('goBtn').addEventListener('click', openTarget);
