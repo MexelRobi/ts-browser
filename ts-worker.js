@@ -1,5 +1,5 @@
 const CDN =
-  'https://cdn.jsdelivr.net/npm/@ai-ecoverse/wasm-tailscale@latest/dist';
+  'https://cdn.jsdelivr.net/npm/@ai-ecoverse/wasm-tailscale@1.104.1-13/dist';
 
 importScripts(`${CDN}/wasm_exec.js`);
 
@@ -99,11 +99,6 @@ async function startTailscale(authKey = '') {
       stateStorage: {
         setState: (key, value) => {
           memoryState.set(key, value);
-          postMessage({
-            type: 'save_state',
-            key,
-            value
-          });
         },
 
         getState: (key) => memoryState.get(key) ?? ''
@@ -158,6 +153,7 @@ async function startTailscale(authKey = '') {
     });
   } catch (err) {
     ipn = null;
+    pendingAuthKey = '';
 
     postMessage({
       type: 'state',
@@ -175,16 +171,8 @@ self.onmessage = async (e) => {
     type,
     id,
     payload,
-    initialState,
     authKey
   } = e.data;
-
-  if (type === 'hydrate' && initialState) {
-    for (const [key, value] of Object.entries(initialState)) {
-      memoryState.set(key, value);
-    }
-    return;
-  }
 
   if (type === 'init') {
     await startTailscale(
@@ -196,6 +184,7 @@ self.onmessage = async (e) => {
   if (type === 'fetch') {
     if (!ipn) {
       postMessage({
+        type: 'fetch_result',
         id,
         ok: false,
         error: 'Tailscale is not connected yet.'
@@ -204,33 +193,32 @@ self.onmessage = async (e) => {
     }
 
     try {
-      const method = (payload.method || 'GET').toUpperCase();
-      const reqInit = {
-        method,
-        headers: payload.headers || {}
-      };
-
-      if (payload.body != null && !['GET', 'HEAD'].includes(method)) {
-        reqInit.body = payload.body;
+      const response = await ipn.fetch({ url: payload.url, method: 'GET' });
+      const contentType = response.headers.find(([name]) => name.toLowerCase() === 'content-type');
+      if (!contentType || !/^\s*(text\/html|application\/xhtml\+xml)(?:\s*;|\s*$)/i.test(contentType[1])) {
+        response.cancel();
+        throw new Error('Only HTML pages can be previewed.');
       }
 
-      const request = new Request(payload.url, reqInit);
-      const response = await ipn.fetch(request);
-      const buffer = await response.arrayBuffer();
+      const decoder = new TextDecoder();
+      let html = '';
+      let size = 0;
+      while (true) {
+        const chunk = await response.read();
+        if (chunk === null) break;
+        size += chunk.byteLength;
+        if (size > 5 * 1024 * 1024) {
+          response.cancel();
+          throw new Error('Page exceeds the 5 MB limit.');
+        }
+        html += decoder.decode(chunk, { stream: true });
+      }
+      html += decoder.decode();
+      postMessage({ type: 'fetch_result', id, ok: true, status: response.status, html });
 
-      postMessage(
-        {
-          id,
-          ok: true,
-          status: response.status,
-          statusText: response.statusText,
-          headers: Object.fromEntries(response.headers.entries()),
-          body: buffer
-        },
-        [buffer]
-      );
     } catch (err) {
       postMessage({
+        type: 'fetch_result',
         id,
         ok: false,
         error: err.message || String(err)
