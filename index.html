@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ts-browser</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+#game-frame{display:block;width:100%;height:100%;border:0}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#111;color:#eee;font:14px system-ui;z-index:10}
+#loading span{opacity:.8}
+</style>
+</head>
+<body>
+<div id="loading"><span>Loading...</span></div>
+<iframe id="game-frame" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+
+<script>
+"use strict";
+
+const GAME_BASE64 = "eyJ6ZW5vcGFjayI6IjEuMCIsIm5hbWUiOiJ0cy1icm93c2VyIiwiaWNvbiI6bnVsbCwiY2F0ZWdvcnkiOm51bGwsImRlc2NyaXB0aW9uIjpudWxsLCJmaWxlQ291bnQiOjEsImV4cG9ydGVkQXQiOiIyMDI2LTExLTI4VDE1OjU2OjE3LjI0OFoiLCJmaWxlcyI6W3sicGF0aCI6ImluZGV4Lmh0bWwiLCJtaW1lVHlwZSI6InRleHQvaHRtbCIsImRhdGEiOls2MCwzMyw2OCw3OSw2Nyw4NCw4OSw4MCw2OSwzMiwxMDQsMTE2LDEwOSwxMDgsNjIsMTAsNjAsMTA0LDExNiwxMDksMTA4LDMyLDEwOCw5NywxMTAsMTAzLDYxLDM0LDEwMSwxMTAsMzQsNjIsMTAsNjAsMTA0LDEwMSw5NywxMDAsNjIsMTAsMzIsMzIsNjAsMTA5LDEwMSwxMTYsOTcsMzIsOTksMTA0LDk3LDExNCwxMTUsMTAxLDExNiw2MSwzNCw4NSw4NCw3MCw0NSw1NiwzNCwzMiw0Nyw2MiwxMCwzMiwzMiw2MCwxMDksMTAxLDExNiw5NywzMiwxMTAsOTcsMTA5LDEwMSw2MSwzNCwxMTgsMTA1LDEwMSwxMTksMTEyLDExMSwxMTQsMTE2LDM0LDMyLDk5LDExMSwxMTAsMTE2LDEwMSwxMTAsMTE2LDYxLDM0LDExOSwxMDUsMTAwLDExNiwxMDQsNjEsMTAwLDEwMSwxMTgsMTA1LDk5LDEwMSw0NSwxMTksMTA1LDEwMCwxMTYsMTA0LDQ0LDMyLDEwNSwxMTAsMTA1LDExNiwxMDUsOTcsMTA4LDQ1LDExNSw5OSw5NywxMDgsMTAxLDYxLDQ5LDQ2LDQ4LDM0LDMyLDQ3LDYyLDEwLDMyLDMyLDYwLDExNiwxMDUsMTE2LDEwOCwxMDEsNjIsMTE2LDExNSw0NSw5OCwxMTQsMTExLDExOSwxMTUsMTAxLDExNCw2MCw0NywxMTYsMTA1LDExNiwxMDgsMTAxLDYyLDEwLDMyLDMyLDYwLDExNSwxMTYsMTIxLDEwOCwxMDEsNjIsMTAsMzIsMzIsMzIsMzIsNDIsMzIsMTIzLDMyLDk4LDExMSwxMjAsNDUsMTE1LDEwNSwxMjIsMTA1LDExMCwxMDMsNTgsMzIsOTgsMTExLDExNCwxMDAsMTAxLDExNCw0NSw5OCwxMTEsMTIwLDU5LDMyLDEyNSwxMCwzMiwzMiwzMiwzMiw5OCwxMTEsMTAwLDEyMSwzMiwxMjMsMzIsMTA5LDk3LDExNCwxMDMsMTA1LDExMCw1OCwzMiw0OCw1OSwzMiwxMDIsMTExLDExMCwxMTYsNDUsMTAyLDk3LDEwOSwxMDUsMTA4LDEyMSw1OCwzMiwxMTUsMTIxLDExNSwxMTYsMTAxLDEwOSw0NSwxMTcsMTA1LDQ0LDMyLDQ1LDk3LDExMiwxMTIsMTA4LDEwMSw0NSwxMTUsMTIxLDExNSwxMTYsMTAxLDEwOSw0NCwzMiwxMTUsOTcsMTEwLDExNSw0NSwxMTUsMTAxLDExNCwxMDUsMTAyLDU5LDMyLDEyNSwxMCwzMiwzMiw2MCw0NywxMTUsMTE2LDEyMSwxMDgsMTAxLDYyLDEwLDYwLDQ3LDEwNCwxMDEsOTcsMTAwLDYyLDEwLDYwLDk4LDExMSwxMDAsMTIxLDYyLDEwLDMyLDMyLDYwLDMzLDQ1LDQ1LDMyLDQ4LDQ5LDk1LDExNywxMDUsNDYsMTIxLDExNiwxMDEsOTcsMzIsNDUsNDUsNjIsMTAsMzIsMzIsNjAsMTAwLDEwNSwxMTgsMzIsMTA1LDEwMCw2MSwzNCw5NywxMTIsMTEyLDM0LDMyLDExNSwxMTYsMTIxLDEwOCwxMDEsNjEsMzQsMTAwLDEwNSwxMTUsMTEyLDEwOCw5NywxMjEsNTgsMzIsMTAyLDEwOCwxMDEsMTIwLDU5LDMyLDEwMiwxMDgsMTAxLDEyMCw0NSwxMDAsMTA1LDExNCwxMDEsOTksMTE2LDEwNSwxMTEsMTEwLDU4LDMyLDk5LDExMSwxMDgsMTE3LDEwOSwxMTAsNTksMzIsMTA0LDEwMSwxMDUsMTAzLDEwNCwxMTYsNTgsMzIsNDksNDgsNDgsMTE4LDEwNCw1OSwzMiwxMDksOTcsMTE0LDEwMywxMDUsMTEwLDU4LDMyLDQ4LDU5LDMyLDEwMiwxMTEsMTEwLDExNiw0NSwxMDIsOTcsMTA5LDEwNSwxMDgsMTIxLDU4LDMyLDExNSw5NywxMTAsMTE1LDQ1LDExNSwxMDEsMTE0LDEwNSwxMDIsNTksMzQsNjIsMTAsMzIsMzIsMzIsMzIsNjAsMTAwLDEwNSwxMTgsMzIsMTA1LDEwMCw2MSwzNCwxMTYsMTExLDExMSwxMDgsOTgsOTcsMTE0LDM0LDMyLDExNSwxMTYsMTIxLDEwOCwxMDEsNjEsMzQsMTAwLDEwNSwxMTUsMTEyLDEwOCw5NywxMjEsNTgsMzIsMTAyLDEwOCwxMDEsMTIwLDU5LDMyLDEwMyw5NywxMTIsNTgsMzIsNTYsMTEyLDEyMCw1OSwzMiwxMTIsOTcsMTAwLDEwMCwxMDUsMTEwLDEwMyw1OCwzMiw0OSw0OCwxMTIsMTIwLDU5LDMyLDk4LDk3LDk5LDEwNywxMDMsMTE0LDExMSwxMTcsMTEwLDEwMCw1OCwzMiwzNSw0OSwxMDEsNDksMTAxLDUwLDEwMSw1OSwzMiw5OSwxMTEsMTA4LDExMSwxMTQsNTgsMzIsMzUsMTAyLDEwMiwxMDIsMTAyLDEwMiwxMDIsNTksMzIsOTcsMTA4LDEwNSwxMDMsMTEwLDQ1LDEwNSwxMTYsMTAxLDEwOSwxMTUsNTgsMzIsOTksMTAxLDExMCwxMTYsMTAxLDExNCw1OSwzNCw2MiwxMCwzMiwzMiwzMiwzMiwzMiwzMiw2MCwxMTUsMTEyLDk3LDExMCwzMiwxMDUsMTAwLDYxLDM0LDExNSwxMTYsOTcsMTE2LDExNywxMTUsMzQsMzIsMTE1LDExNiwxMjEsMTA4LDEwMSw2MSwzNCwxMDIsMTExLDExMCwxMTYsNDUsMTE1LDEwNSwxMjIsMTAxLDU4LDMyLDQ5LDUxLDExMiwxMjAsNTksMzIsMTEyLDk3LDEwMCwxMDAsMTA1LDExMCwxMDMsNTgsMzIsNTIsMTEyLDEyMCwzMiw1NiwxMTIsMTIwLDU5LDMyLDk4LDk3LDk5LDEwNywxMDMsMTE0LDExMSwxMTcsMTEwLDEwMCw1OCwzMiwzNSw1MSw0OSw1MSw1MCw1Miw1Miw1OSwzMiw5OCwxMTEsMTE0LDEwMCwxMDEsMTE0LDQ1LDExNCw5NywxMDAsMTA1LDExNywxMTUsNTgsMzIsNTIsMTEyLDEyMCw1OSwzNCw2Miw4MywxMTYsOTcsMTE2LDExNywxMTUsNTgsMzIsNjgsMTA1LDExNSw5OSwxMTEsMTEwLDExMCwxMDEsOTksMTE2LDEwMSwxMDAsNjAsNDcsMTE1LDExMiw5NywxMTAsNjIsMTAsMzIsMzIsMzIsMzIsMzIsMzIsNjAsMTA1LDExMCwxMTIsMTE3LDExNiwzMiwxMDUsMTAwLDYxLDM0LDk3LDExNywxMTYsMTA0LDc1LDEwMSwxMjEsNzMsMTEwLDExMiwxMTcsMTE2LDM0LDMyLDExNiwxMjEsMTEyLDEwMSw2MSwzNCwxMTIsOTcsMTE1LDExNSwxMTksMTExLDExNCwxMDAsMzQsMzIsMTEyLDEwOCw5Nyw5OSwxMDEsMTA0LDExMSwxMDgsMTAwLDEwMSwxMTQsNjEsMzQsODQsOTcsMTA1LDEwOCwxMTUsOTksOTcsMTA4LDEwMSwzMiw5NywxMTcsMTE2LDEwNCwzMiwxMDcsMTAxLDEyMSwzNCwzMiw5NywxMTcsMTE2LDExMSw5OSwxMTEsMTA5LDExMiwxMDgsMTAxLDExNiwxMDEsNjEsMzQsMTExLDEwMiwxMDIsMzQsMzIsMTE1LDExNiwxMjEsMTA4LDEwMSw2MSwzNCwxMTksMTA1LDEwMCwxMTYsMTA0LDU4LDMyLDUwLDUwLDQ4LDExMiwxMjAsNTksMzIsMTEyLDk3LDEwMCwxMDAsMTA1LDExMCwxMDMsNTgsMzIsNTQsMTEyLDEyMCwzMiw0OSw0OCwxMTIsMTIwLDU5LDMyLDk4LDExMSwxMTQsMTAwLDEwMSwxMTQsNDUsMTE0LDk3LDEwMCwxMDUsMTE3LDExNSw1OCwzMiw1MiwxMTIsMTIwLDU5LDMyLDk4LDExMSwxMTQsMTAwLDEwMSwxMTQsNTgsMzIsMTEwLDExMSwxMTAsMTAxLDU5LDM0LDMyLDQ3LDYyLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDYwLDk4LDExNywxMTYsMTE2LDExMSwxMTAsMzIsMTA1LDEwMCw2MSwzNCwxMDgsMTExLDEwMywxMDUsMTEwLDY2LDExNiwxMTAsMzQsMzIsMTE1LDExNiwxMjEsMTA4LDEwMSw2MSwzNCwxMTIsOTcsMTAwLDEwMCwxMDUsMTEwLDEwMyw1OCwzMiw1NCwxMTIsMTIwLDMyLDQ5LDUwLDExMiwxMjAsNTksMzIsOTksMTE3LDExNCwxMTUsMTExLDExNCw1OCwzMiwxMTIsMTExLDEwNSwxMTAsMTE2LDEwMSwxMTQsNTksMzQsNjIsNjcsMTExLDExMCwxMTAsMTAxLDk5LDExNiwzMiwxMTksMTA1LDExNiwxMDQsMzIsMTA3LDEwMSwxMjEsNjAsNDcsOTgsMTE3LDExNiwxMTYsMTExLDExMCw2MiwxMCwzMiwzMiwzMiwzMiwzMiwzMiw2MCwxMDUsMTEwLDExMiwxMTcsMTE2LDMyLDEwNSwxMDAsNjEsMzQsMTE3LDExNCwxMDgsNzMsMTEwLDExMiwxMTcsMTE2LDM0LDMyLDExNiwxMjEsMTEyLDEwMSw2MSwzNCwxMTYsMTAxLDEyMCwxMTYsMzQsMzIsMTE4LDk3LDEwOCwxMTcsMTAxLDYxLDM0LDEwNCwxMTYsMTE2LDExMiw1OCw0Nyw0Nyw0OSw0OCw0OCw0Niw0OSw0OCw0OCw0Niw0OSw0OCw0OCwzNCwzMiwxMTUsMTE2LDEyMSwxMDgsMTAxLDYxLDM0LDEwMiwxMDgsMTAxLDEyMCw1OCwzMiw0OSw1OSwzMiwxMTIsOTcsMTAwLDEwMCwxMDUsMTEwLDEwMyw1OCwzMiw1NCwxMTIsMTIwLDMyLDQ5LDQ4LDExMiwxMjAsNTksMzIsOTgsMTExLDExNCwxMDAsMTAxLDExNCw0NSwxMTQsOTcsMTAwLDEwNSwxMTcsMTE1LDU4LDMyLDUyLDExMiwxMjAsNTksMzIsOTgsMTExLDExNCwxMDAsMTAxLDExNCw1OCwzMiwxMTAsMTExLDExMCwxMDEsNTksMzQsMzIsNDcsNjIsMTAsMzIsMzIsMzIsMzIsMzIsMzIsNjAsOTgsMTE3LDExNiwxMTYsMTExLDExMCwzMiwxMDUsMTAwLDYxLDM0LDEwMywxMTEsNjYsMTE2LDExMCwzNCwzMiwxMTUsMTE2LDEyMSwxMDgsMTAxLDYxLDM0LDExMiw5NywxMDAsMTAwLDEwNSwxMTAsMTAzLDU4LDMyLDU0LDExMiwxMjAsMzIsNDksNTIsMTEyLDEyMCw1OSwzMiw5OSwxMTcsMTE0LDExNSwxMTEsMTE0LDU4LDMyLDExMiwxMTEsMTA1LDExMCwxMTYsMTAxLDExNCw1OSwzNCw2Miw3OSwxMTIsMTAxLDExMCw2MCw0Nyw5OCwxMTcsMTE2LDExNiwxMTEsMTEwLDYyLDEwLDMyLDMyLDMyLDMyLDYwLDQ3LDEwMCwxMDUsMTE4LDYyLDEwLDMyLDMyLDMyLDMyLDYwLDEwNSwxMDIsMTE0LDk3LDEwOSwxMDEsMzIsMTA1LDEwMCw2MSwzNCw5OCwxMTQsMTExLDExOSwxMTUsMTAxLDExNCw3MCwxMTQsOTcsMTA5LDEwMSwzNCwzMiwxMTUsOTcsMTEwLDEwMCw5OCwxMTEsMTIwLDYxLDM0LDk3LDEwOCwxMDgsMTExLDExOSw0NSwxMTUsOTksMTE0LDEwNSwxMTIsMTE2LDExNSwzMiw5NywxMDgsMTA4LDExMSwxMTksNDUsMTAyLDExMSwxMTQsMTA5LDExNSwzMiw5NywxMDgsMTA4LDExMSwxMTksNDUsMTE1LDk3LDEwOSwxMDEsNDUsMTExLDExNCwxMDUsMTAzLDEwNSwxMTAsMzQsMzIsMTE1LDExNiwxMjEsMTA4LDEwMSw2MSwzNCwxMDIsMTA4LDEwMSwxMjAsNTgsMzIsNDksNTksMzIsMTE5LDEwNSwxMDAsMTE2LDEwNCw1OCwzMiw0OSw0OCw0OCwzNyw1OSwzMiw5OCwxMTEsMTE0LDEwMCwxMDEsMTE0LDU4LDMyLDExMCwxMTEsMTEwLDEwMSw1OSwzNCw2Miw2MCw0NywxMDUsMTAyLDExNCw5NywxMDksMTAxLDYyLDEwLDMyLDMyLDYwLDQ3LDEwMCwxMDUsMTE4LDYyLDEwLDEwLDMyLDMyLDYwLDExNSw5OSwxMTQsMTA1LDExMiwxMTYsNjIsMTAsMzIsMzIsMzIsMzIsNDcsNDcsMzIsNDUsNDUsNDUsMzIsNDgsNTAsNDUsMTA4LDExMSwxMDMsMTA1LDk5LDQ2LDEyMSwxMTYsMTAxLDk3LDMyLDQ1LDQ1LDQ1LDEwLDMyLDMyLDMyLDMyLDEwOCwxMDEsMTE2LDMyLDExNiwxMTUsODcsMTExLDExNCwxMDcsMTAxLDExNCwzMiw2MSwzMiwxMTAsMTE3LDEwOCwxMDgsNTksMTAsMzIsMzIsMzIsMzIsMTA4LDEwMSwxMTYsMzIsOTcsMTE3LDExNiwxMDQsODUsMTE0LDEwOCwzMiw2MSwzMiwzNCwzNCw1OSwxMCwzMiwzMiwzMiwzMiwxMDIsMTE3LDExMCw5OSwxMTYsMTA1LDExMSwxMTAsMzIsMTExLDExMiwxMDEsMTEwLDg0LDk3LDExNCwxMDMsMTAxLDExNiw0MCw0MSwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTA4LDEwMSwxMTYsMzIsMTE2LDk3LDExNCwxMDMsMTAxLDExNiwzMiw2MSwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTcsMTE0LDEwOCw3MywxMTAsMTEyLDExNywxMTYsMzksNDEsNDYsMTE4LDk3LDEwOCwxMTcsMTAxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEwNSwxMDIsMzIsNDAsMTE2LDk3LDExNCwxMDMsMTAxLDExNiwzMiwzMyw2MSwzMiwzNCwzNCw0MSwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTA1LDEwMiwzMiw0MCwzMywxMTYsOTcsMTE0LDEwMywxMDEsMTE2LDQ2LDExNSwxMTYsOTcsMTE0LDExNiwxMTUsODcsMTA1LDExNiwxMDQsNDAsMzQsMTA0LDExNiwxMTYsMTEyLDU4LDQ3LDQ3LDM0LDQxLDMyLDM4LDM4LDMyLDMzLDExNiw5NywxMTQsMTAzLDEwMSwxMTYsNDYsMTE1LDExNiw5NywxMTQsMTE2LDExNSw4NywxMDUsMTE2LDEwNCw0MCwzNCwxMDQsMTE2LDExNiwxMTIsMTE1LDU4LDQ3LDQ3LDM0LDQxLDQxLDMyLDEyMywxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMTYsOTcsMTE0LDEwMywxMDEsMTE2LDMyLDYxLDMyLDM0LDEwNCwxMTYsMTE2LDExMiw1OCw0Nyw0NywzNCwzMiw0MywzMiwxMTYsOTcsMTE0LDEwMywxMDEsMTE2LDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEwMCwxMTEsOTksMTE3LDEwOSwxMDEsMTEwLDExNiw0NiwxMDMsMTAxLDExNiw2OSwxMDgsMTAxLDEwOSwxMDEsMTEwLDExNiw2NiwxMjEsNzMsMTAwLDQwLDM5LDExNywxMTQsMTA4LDczLDExMCwxMTIsMTE3LDExNiwzOSw0MSw0NiwxMTgsOTcsMTA4LDExNywxMDEsMzIsNjEsMzIsMTE2LDk3LDExNCwxMDMsMTAxLDExNiw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMjUsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTAwLDExMSw5OSwxMTcsMTA5LDEwMSwxMTAsMTE2LDQ2LDEwMywxMDEsMTE2LDY5LDEwOCwxMDEsMTA5LDEwMSwxMTAsMTE2LDY2LDEyMSw3MywxMDAsNDAsMzksOTgsMTE0LDExMSwxMTksMTE1LDEwMSwxMTQsNzAsMTE0LDk3LDEwOSwxMDEsMzksNDEsNDYsMTE1LDExNCw5OSwzMiw2MSwzMiwzNCw0NywxMTYsOTcsMTA1LDEwOCwxMTAsMTAxLDExNiw0NSwxMTIsMTE0LDExMSwxMjAsMTIxLDQ3LDM0LDMyLDQzLDMyLDExNiw5NywxMTQsMTAzLDEwMSwxMTYsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDEwLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwxMTksMTA1LDExMCwxMDAsMTExLDExOSw0Niw5NywxMDAsMTAwLDY5LDExOCwxMDEsMTEwLDExNiw3NiwxMDUsMTE1LDExNiwxMDEsMTEwLDEwMSwxMTQsNDAsMzksNjgsNzksNzcsNjcsMTExLDExMCwxMTYsMTAxLDExMCwxMTYsNzYsMTExLDk3LDEwMCwxMDEsMTAwLDM5LDQ0LDMyLDQwLDQxLDMyLDYxLDYyLDMyLDEyMywxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMTYsMTE1LDg3LDExMSwxMTQsMTA3LDEwMSwxMTQsMzIsNjEsMzIsMTEwLDEwMSwxMTksMzIsODcsMTExLDExNCwxMDcsMTAxLDExNCw0MCwzNCwxMTYsMTE1LDQ1LDExOSwxMTEsMTE0LDEwNywxMDEsMTE0LDQ2LDEwNiwxMTUsMzQsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTA4LDEwMSwxMTYsMzIsMTE1LDk3LDExOCwxMDEsMTAwLDgzLDExNiw5NywxMTYsMTAxLDMyLDYxLDMyLDc0LDgzLDc5LDc4LDQ2LDExMiw5NywxMTQsMTE1LDEwMSw0MCwxMDgsMTExLDk5LDk3LDEwOCw4MywxMTYsMTExLDExNCw5NywxMDMsMTAxLDQ2LDEwMywxMDEsMTE2LDczLDExNiwxMDEsMTA5LDQwLDM0LDExNiwxMTUsOTUsMTE1LDExNiw5NywxMTYsMTAxLDM0LDQxLDMyLDEyNCwxMjQsMzIsMzQsMTIzLDEyNSwzNCw0MSw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMTYsMTE1LDg3LDExMSwxMTQsMTA3LDEwMSwxMTQsNDYsMTEyLDExMSwxMTUsMTE2LDc3LDEwMSwxMTUsMTE1LDk3LDEwMywxMDEsNDAsMTIzLDMyLDExNiwxMjEsMTEyLDEwMSw1OCwzMiwzNCwxMDQsMTIxLDEwMCwxMTQsOTcsMTE2LDEwMSwzNCw0NCwzMiwxMDUsMTEwLDEwNSwxMTYsMTA1LDk3LDEwOCw4MywxMTYsOTcsMTE2LDEwMSw1OCwzMiwxMTUsOTcsMTE4LDEwMSwxMDAsODMsMTE2LDk3LDExNiwxMDEsMzIsMTI1LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDExNiwxMTUsODcsMTExLDExNCwxMDcsMTAxLDExNCw0NiwxMTEsMTEwLDEwOSwxMDEsMTE1LDExNSw5NywxMDMsMTAxLDMyLDYxLDMyLDQwLDEwMSw0MSwzMiw2MSw2MiwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTA1LDEwMiwzMiw0MCwxMDEsNDYsMTAwLDk3LDExNiw5Nyw0NiwxMTYsMTIxLDExMiwxMDEsMzIsNjEsNjEsNjEsMzIsMzQsMTE1LDExNiw5NywxMTYsMTAxLDM0LDQxLDMyLDEyMywxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTUsMTE2LDk3LDExNiwxMTcsMTE1LDM5LDQxLDQ2LDExNiwxMDEsMTIwLDExNiw2NywxMTEsMTEwLDExNiwxMDEsMTEwLDExNiwzMiw2MSwzMiwzNCw4MywxMTYsOTcsMTE2LDExNywxMTUsNTgsMzIsMzQsMzIsNDMsMzIsMTAxLDQ2LDEwMCw5NywxMTYsOTcsNDYsMTE1LDExNiw5NywxMTYsMTAxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEwNSwxMDIsMzIsNDAsMTAxLDQ2LDEwMCw5NywxMTYsOTcsNDYsMTE1LDExNiw5NywxMTYsMTAxLDMyLDYxLDYxLDYxLDMyLDM0LDgyLDExNywxMTAsMTEwLDEwNSwxMTAsMTAzLDM0LDQxLDMyLDEyMywxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTUsMTE2LDk3LDExNiwxMTcsMTE1LDM5LDQxLDQ2LDExNSwxMTYsMTIxLDEwOCwxMDEsNDYsOTgsOTcsOTksMTA3LDEwMywxMTQsMTExLDExNywxMTAsMTAwLDMyLDYxLDMyLDM0LDM1LDUwLDEwMSw1NSwxMDAsNTEsNTAsMzQsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTAwLDExMSw5OSwxMTcsMTA5LDEwMSwxMTAsMTE2LDQ2LDEwMywxMDEsMTE2LDY5LDEwOCwxMDEsMTA5LDEwMSwxMTAsMTE2LDY2LDEyMSw3MywxMDAsNDAsMzksMTA4LDExMSwxMDMsMTA1LDExMCw2NiwxMTYsMTEwLDM5LDQxLDQ2LDExNiwxMDEsMTIwLDExNiw2NywxMTEsMTEwLDExNiwxMDEsMTEwLDExNiwzMiw2MSwzMiwzNCw2NywxMTEsMTEwLDExMCwxMDEsOTksMTE2LDEwMSwxMDAsMzQsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMDUsMTAyLDMyLDQwLDEwMSw0NiwxMDAsOTcsMTE2LDk3LDQ2LDExNiwxMjEsMTEyLDEwMSwzMiw2MSw2MSw2MSwzMiwzNCw5NywxMTcsMTE2LDEwNCw5NSwxMTcsMTE0LDEwOCwzNCw0MSwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsOTcsMTE3LDExNiwxMDQsODUsMTE0LDEwOCwzMiw2MSwzMiwxMDEsNDYsMTAwLDk3LDExNiw5Nyw0NiwxMTcsMTE0LDEwOCw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTUsMTE2LDk3LDExNiwxMTcsMTE1LDM5LDQxLDQ2LDExNiwxMDEsMTIwLDExNiw2NywxMTEsMTEwLDExNiwxMDEsMTEwLDExNiwzMiw2MSwzMiwzNCw3OSwxMTIsMTAxLDExMCwzMiwxMDgsMTExLDEwMywxMDUsMTEwLDMyLDEwOCwxMDUsMTEwLDEwNywzNCw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTUsMTE2LDk3LDExNiwxMTcsMTE1LDM5LDQxLDQ2LDExNSwxMTYsMTIxLDEwOCwxMDEsNDYsOTgsOTcsOTksMTA3LDEwMywxMTQsMTExLDExNywxMTAsMTAwLDMyLDYxLDMyLDM0LDM1LDk4LDUwLDU0LDk3LDQ4LDQ4LDM0LDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDExOSwxMDUsMTEwLDEwMCwxMTEsMTE5LDQ2LDExMSwxMTIsMTAxLDExMCw0MCw5NywxMTcsMTE2LDEwNCw4NSwxMTQsMTA4LDQ0LDMyLDM0LDk1LDk4LDEwOCw5NywxMTAsMTA3LDM0LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMDUsMTAyLDMyLDQwLDEwMSw0NiwxMDAsOTcsMTE2LDk3LDQ2LDExNiwxMjEsMTEyLDEwMSwzMiw2MSw2MSw2MSwzMiwzNCwxMTUsOTcsMTE4LDEwMSw5NSwxMTUsMTE2LDk3LDExNiwxMDEsMzQsNDEsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDk5LDExMSwxMTAsMTE1LDExNiwzMiw5OSwxMTcsMTE0LDExNCwxMDEsMTEwLDExNiwzMiw2MSwzMiw3NCw4Myw3OSw3OCw0NiwxMTIsOTcsMTE0LDExNSwxMDEsNDAsMTA4LDExMSw5OSw5NywxMDgsODMsMTE2LDExMSwxMTQsOTcsMTAzLDEwMSw0NiwxMDMsMTAxLDExNiw3MywxMTYsMTAxLDEwOSw0MCwzNCwxMTYsMTE1LDk1LDExNSwxMTYsOTcsMTE2LDEwMSwzNCw0MSwzMiwxMjQsMTI0LDMyLDM0LDEyMywxMjUsMzQsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsOTksMTE3LDExNCwxMTQsMTAxLDExMCwxMTYsOTEsMTAxLDQ2LDEwMCw5NywxMTYsOTcsNDYsMTA3LDEwMSwxMjEsOTMsMzIsNjEsMzIsMTAxLDQ2LDEwMCw5NywxMTYsOTcsNDYsMTE4LDk3LDEwOCwxMTcsMTAxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEwOCwxMTEsOTksOTcsMTA4LDgzLDExNiwxMTEsMTE0LDk3LDEwMywxMDEsNDYsMTE1LDEwMSwxMTYsNzMsMTE2LDEwMSwxMDksNDAsMzQsMTE2LDExNSw5NSwxMTUsMTE2LDk3LDExNiwxMDEsMzQsNDQsMzIsNzQsODMsNzksNzgsNDYsMTE1LDExNiwxMTQsMTA1LDExMCwxMDMsMTA1LDEwMiwxMjEsNDAsOTksMTE3LDExNCwxMTQsMTAxLDExMCwxMTYsNDEsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMDUsMTAyLDMyLDQwLDM0LDExNSwxMDEsMTE0LDExOCwxMDUsOTksMTAxLDg3LDExMSwxMTQsMTA3LDEwMSwxMTQsMzQsMzIsMTA1LDExMCwzMiwxMTAsOTcsMTE4LDEwNSwxMDMsOTcsMTE2LDExMSwxMTQsNDEsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDExMCw5NywxMTgsMTA1LDEwMyw5NywxMTYsMTExLDExNCw0NiwxMTUsMTAxLDExNCwxMTgsMTA1LDk5LDEwMSw4NywxMTEsMTE0LDEwNywxMDEsMTE0LDQ2LDExNCwxMDEsMTAzLDEwNSwxMTUsMTE2LDEwMSwxMTQsNDAsMzQsMTE1LDExOSw0NiwxMDYsMTE1LDM0LDQxLDQ2LDExNiwxMDQsMTAxLDExMCw0MCw0MCw0MSwzMiw2MSw2MiwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsOTksMTExLDExMCwxMTUsMTExLDEwOCwxMDEsNDYsMTA4LDExMSwxMDMsNDAsMzQsODMsMTAxLDExNCwxMTgsMTA1LDk5LDEwMSwzMiwxMTksMTExLDExNCwxMDcsMTAxLDExNCwzMiw5Nyw5OSwxMTYsMTA1LDExOCwxMDEsMzQsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDQxLDQ2LDk5LDk3LDExNiw5OSwxMDQsNDAsNDAsMTAxLDExNCwxMTQsNDEsMzIsNjEsNjIsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEwMCwxMTEsOTksMTE3LDEwOSwxMDEsMTEwLDExNiw0NiwxMDMsMTAxLDExNiw2OSwxMDgsMTAxLDEwOSwxMDEsMTEwLDExNiw2NiwxMjEsNzMsMTAwLDQwLDM5LDExNSwxMTYsOTcsMTE2LDExNywxMTUsMzksNDEsNDYsMTE2LDEwMSwxMjAsMTE2LDY3LDExMSwxMTAsMTE2LDEwMSwxMTAsMTE2LDMyLDYxLDMyLDM0LDgzLDEwMSwxMTQsMTE4LDEwNSw5OSwxMDEsMzIsMTE5LDExMSwxMTQsMTA3LDEwMSwxMTQsMzIsMTAxLDExNCwxMTQsMTExLDExNCwzMiw0MCw3Miw4NCw4NCw4MCwzMiwxMTUsMTAxLDExNCwxMTgsMTAxLDExNCwzMiwxMTQsMTAxLDExMywxMTcsMTA1LDExNCwxMDEsMTAwLDQxLDM0LDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDk5LDExMSwxMTAsMTE1LDExMSwxMDgsMTAxLDQ2LDEwOCwxMTEsMTAzLDQwLDEwMSwxMTQsMTE0LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSw0MSw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMTAsOTcsMTE4LDEwNSwxMDMsOTcsMTE2LDExMSwxMTQsNDYsMTE1LDEwMSwxMTQsMTE4LDEwNSw5OSwxMDEsODcsMTExLDExNCwxMDcsMTAxLDExNCw0Niw5NywxMDAsMTAwLDY5LDExOCwxMDEsMTEwLDExNiw3NiwxMDUsMTE1LDExNiwxMDEsMTEwLDEwMSwxMTQsNDAsMzQsMTA5LDEwMSwxMTUsMTE1LDk3LDEwMywxMDEsMzQsNDQsMzIsNDAsMTAxLDExOCwxMDEsMTEwLDExNiw0MSwzMiw2MSw2MiwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTA1LDEwMiwzMiw0MCwxMDEsMTE4LDEwMSwxMTAsMTE2LDQ2LDEwMCw5NywxMTYsOTcsMzIsMzgsMzgsMzIsMTAxLDExOCwxMDEsMTEwLDExNiw0NiwxMDAsOTcsMTE2LDk3LDQ2LDExNiwxMjEsMTEyLDEwMSwzMiw2MSw2MSw2MSwzMiwzNCw4MCw4Miw3OSw4OCw4OSw5NSw3MCw2OSw4NCw2Nyw3MiwzNCw0MSwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsOTksMTExLDExMCwxMTUsMTE2LDMyLDExMiwxMTEsMTE0LDExNiwzMiw2MSwzMiwxMDEsMTE4LDEwMSwxMTAsMTE2LDQ2LDExMiwxMTEsMTE0LDExNiwxMTUsOTEsNDgsOTMsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsOTksMTExLDExMCwxMTUsMTE2LDMyLDExNCwxMDEsMTEzLDczLDEwMCwzMiw2MSwzMiw3Nyw5NywxMTYsMTA0LDQ2LDExNCw5NywxMTAsMTAwLDExMSwxMDksNDAsNDEsNDYsMTE2LDExMSw4MywxMTYsMTE0LDEwNSwxMTAsMTAzLDQwLDUxLDU0LDQxLDQ2LDExNSwxMDgsMTA1LDk5LDEwMSw0MCw1MCw0MSw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiw5OSwxMTEsMTEwLDExNSwxMTYsMzIsMTA0LDk3LDExMCwxMDAsMTA4LDEwMSwxMTQsMzIsNjEsMzIsNDAsMTE5LDEwMSw0MSwzMiw2MSw2MiwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTA1LDEwMiwzMiw0MCwxMTksMTAxLDQ2LDEwMCw5NywxMTYsOTcsNDYsMTA1LDEwMCwzMiw2MSw2MSw2MSwzMiwxMTQsMTAxLDExMyw3MywxMDAsNDEsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDExNiwxMTUsODcsMTExLDExNCwxMDcsMTAxLDExNCw0NiwxMTQsMTAxLDEwOSwxMTEsMTE4LDEwMSw2OSwxMTgsMTAxLDExMCwxMTYsNzYsMTA1LDExNSwxMTYsMTAxLDExMCwxMDEsMTE0LDQwLDM0LDEwOSwxMDEsMTE1LDExNSw5NywxMDMsMTAxLDM0LDQ0LDMyLDEwNCw5NywxMTAsMTAwLDEwOCwxMDEsMTE0LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDExMiwxMTEsMTE0LDExNiw0NiwxMTIsMTExLDExNSwxMTYsNzcsMTAxLDExNSwxMTUsOTcsMTAzLDEwMSw0MCwxMTksMTAxLDQ2LDEwMCw5NywxMTYsOTcsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMTYsMTE1LDg3LDExMSwxMTQsMTA3LDEwMSwxMTQsNDYsOTcsMTAwLDEwMCw2OSwxMTgsMTAxLDExMCwxMTYsNzYsMTA1LDExNSwxMTYsMTAxLDExMCwxMDEsMTE0LDQwLDM0LDEwOSwxMDEsMTE1LDExNSw5NywxMDMsMTAxLDM0LDQ0LDMyLDEwNCw5NywxMTAsMTAwLDEwOCwxMDEsMTE0LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDExNiwxMTUsODcsMTExLDExNCwxMDcsMTAxLDExNCw0NiwxMTIsMTExLDExNSwxMTYsNzcsMTAxLDExNSwxMTUsOTcsMTAzLDEwMSw0MCwxMjMsMzIsMTE2LDEyMSwxMTIsMTAxLDU4LDMyLDM0LDEwMiwxMDEsMTE2LDk5LDEwNCwzNCw0NCwzMiwxMDUsMTAwLDU4LDMyLDExNCwxMDEsMTEzLDczLDEwMCw0NCwzMiwxMTIsOTcsMTIxLDEwOCwxMTEsOTcsMTAwLDU4LDMyLDEwMSwxMTgsMTAxLDExMCwxMTYsNDYsMTAwLDk3LDExNiw5Nyw0NiwxMTIsOTcsMTIxLDEwOCwxMTEsOTcsMTAwLDMyLDEyNSw0MSw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMjUsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMDUsMTAyLDMyLDQwLDc5LDk4LDEwNiwxMDEsOTksMTE2LDQ2LDEwNywxMDEsMTIxLDExNSw0MCwxMTUsOTcsMTE4LDEwMSwxMDAsODMsMTE2LDk3LDExNiwxMDEsNDEsNDYsMTA4LDEwMSwxMTAsMTAzLDExNiwxMDQsMzIsNjIsMzIsNDgsNDEsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDExNiwxMTUsODcsMTExLDExNCwxMDcsMTAxLDExNCw0NiwxMTIsMTExLDExNSwxMTYsNzcsMTAxLDExNSwxMTUsOTcsMTAzLDEwMSw0MCwxMjMsMzIsMTE2LDEyMSwxMTIsMTAxLDU4LDMyLDM0LDEwNSwxMTAsMTA1LDExNiwzNCwzMiwxMjUsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDEwLDMyLDMyLDMyLDMyLDEyNSw0MSw1OSwxMCwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMDgsMTExLDEwMywxMDUsMTEwLDY2LDExNiwxMTAsMzksNDEsNDYsOTcsMTAwLDEwMCw2OSwxMTgsMTAxLDExMCwxMTYsNzYsMTA1LDExNSwxMTYsMTAxLDExMCwxMDEsMTE0LDQwLDM5LDk5LDEwOCwxMDUsOTksMTA3LDM5LDQ0LDMyLDQwLDEwMSwxMTgsMTAxLDExMCwxMTYsNDEsMzIsNjEsNjIsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEwOCwxMDEsMTE2LDMyLDk3LDExNywxMTYsMTA0LDc1LDEwMSwxMjEsMzIsNjEsMzIsMTAwLDExMSw5OSwxMTcsMTA5LDEwMSwxMTAsMTE2LDQ2LDEwMywxMDEsMTE2LDY5LDEwOCwxMDEsMTA5LDEwMSwxMTAsMTE2LDY2LDEyMSw3MywxMDAsNDAsMzksOTcsMTE3LDExNiwxMDQsNzUsMTAxLDEyMSw3MywxMTAsMTEyLDExNywxMTYsMzksNDEsNDYsMTE4LDk3LDEwOCwxMTcsMTAxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEwNSwxMDIsMzIsNDAsOTcsMTE3LDExNiwxMDQsNzUsMTAxLDEyMSw0NiwxMTYsMTE0LDEwNSwxMDksNDAsNDEsMzIsMzMsNjEsMzIsMzQsMzQsNDEsMzIsMTIzLDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDk3LDExNywxMTYsMTA0LDg1LDExNCwxMDgsMzIsNjEsMzIsMzQsMzQsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTE2LDExNSw4NywxMTEsMTE0LDEwNywxMDEsMTE0LDQ2LDExMiwxMTEsMTE1LDExNiw3NywxMDEsMTE1LDExNSw5NywxMDMsMTAxLDQwLDEyMywzMiwxMTYsMTIxLDExMiwxMDEsNTgsMzIsMzQsMTA1LDExMCwxMDUsMTE2LDM0LDQ0LDMyLDk3LDExNywxMTYsMTA0LDc1LDEwMSwxMjEsNTgsMzIsOTcsMTE3LDExNiwxMDQsNzUsMTAxLDEyMSw0NiwxMTYsMTE0LDEwNSwxMDksNDAsNDEsMzIsMTI1LDQxLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDMyLDEwMCwxMTEsOTksMTE3LDEwOSwxMDEsMTEwLDExNiw0NiwxMDMsMTAxLDExNiw2OSwxMDgsMTAxLDEwOSwxMDEsMTEwLDExNiw2NiwxMjEsNzMsMTAwLDQwLDM5LDk3LDExNywxMTYsMTA0LDc1LDEwMSwxMjEsNzMsMTEwLDExMiwxMTcsMTE2LDM5LDQxLDQ2LDExOCw5NywxMDgsMTE3LDEwMSwzMiw2MSwzMiwzNCwzNCw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTUsMTE2LDk3LDExNiwxMTcsMTE1LDM5LDQxLDQ2LDExNiwxMDEsMTIwLDExNiw2NywxMTEsMTEwLDExNiwxMDEsMTEwLDExNiwzMiw2MSwzMiwzNCw2NywxMTEsMTEwLDExMCwxMDEsOTksMTE2LDEwNSwxMTAsMTAzLDMyLDExOSwxMDUsMTE2LDEwNCwzMiw5NywxMTcsMTE2LDEwNCwzMiwxMDcsMTAxLDEyMSw0Niw0Niw0NiwzNCw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMjUsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTAxLDEwOCwxMTUsMTAxLDMyLDEwNSwxMDIsMzIsNDAsOTcsMTE3LDExNiwxMDQsODUsMTE0LDEwOCwzMiwzMyw2MSwzMiwzNCwzNCw0MSwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTE5LDEwNSwxMTAsMTAwLDExMSwxMTksNDYsMTExLDExMiwxMDEsMTEwLDQwLDk3LDExNywxMTYsMTA0LDg1LDExNCwxMDgsNDQsMzIsMzQsOTUsOTgsMTA4LDk3LDExMCwxMDcsMzQsNDEsNTksMTAsMzIsMzIsMzIsMzIsMzIsMzIsMTI1LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEwMSwxMDgsMTE1LDEwMSwzMiwxMjMsMTAsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMzIsMTE2LDExNSw4NywxMTEsMTE0LDEwNywxMDEsMTE0LDQ2LDExMiwxMTEsMTE1LDExNiw3NywxMDEsMTE1LDExNSw5NywxMDMsMTAxLDQwLDEyMywzMiwxMTYsMTIxLDExMiwxMDEsNTgsMzIsMzQsMTA1LDExMCwxMDUsMTE2LDM0LDMyLDEyNSw0MSw1OSwxMCwzMiwzMiwzMiwzMiwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTUsMTE2LDk3LDExNiwxMTcsMTE1LDM5LDQxLDQ2LDExNiwxMDEsMTIwLDExNiw2NywxMTEsMTEwLDExNiwxMDEsMTEwLDExNiwzMiw2MSwzMiwzNCw2NywxMTEsMTEwLDExMCwxMDEsOTksMTE2LDEwNSwxMTAsMTAzLDQ2LDQ2LDQ2LDM0LDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDEyNSwxMCwzMiwzMiwzMiwzMiwxMjUsNDEsNTksMTAsMzIsMzIsMzIsMzIsMTAwLDExMSw5OSwxMTcsMTA5LDEwMSwxMTAsMTE2LDQ2LDEwMywxMDEsMTE2LDY5LDEwOCwxMDEsMTA5LDEwMSwxMTAsMTE2LDY2LDEyMSw3MywxMDAsNDAsMzksMTAzLDExMSw2NiwxMTYsMTEwLDM5LDQxLDQ2LDk3LDEwMCwxMDAsNjksMTE4LDEwMSwxMTAsMTE2LDc2LDEwNSwxMTUsMTE2LDEwMSwxMTAsMTAxLDExNCw0MCwzOSw5OSwxMDgsMTA1LDk5LDEwNywzOSw0NCwzMiw0MCwxMDEsMTE4LDEwMSwxMTAsMTE2LDQxLDMyLDYxLDYyLDMyLDEyMywxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMTEsMTEyLDEwMSwxMTAsODQsOTcsMTE0LDEwMywxMDEsMTE2LDQwLDQxLDU5LDEwLDMyLDMyLDMyLDMyLDEyNSw0MSw1OSwxMCwzMiwzMiwzMiwzMiwxMDAsMTExLDk5LDExNywxMDksMTAxLDExMCwxMTYsNDYsMTAzLDEwMSwxMTYsNjksMTA4LDEwMSwxMDksMTAxLDExMCwxMTYsNjYsMTIxLDczLDEwMCw0MCwzOSwxMTcsMTE0LDEwOCw3MywxMTAsMTEyLDExNywxMTYsMzksNDEsNDYsOTcsMTAwLDEwMCw2OSwxMTgsMTAxLDExMCwxMTYsNzYsMTA1LDExNSwxMTYsMTAxLDExMCwxMDEsMTE0LDQwLDM5LDEwNywxMDEsMTIxLDEwMCwxMTEsMTE5LDExMCwzOSw0NCwzMiw0MCwxMDEsMTE4LDEwMSwxMTAsMTE2LDQxLDMyLDYxLDYyLDMyLDEyMywxMCwzMiwzMiwzMiwzMiwzMiwzMiwxMDUsMTAyLDMyLDQwLDEwMSwxMTgsMTAxLDExMCwxMTYsNDYsMTA3LDEwMSwxMjEsMzIsMzMsNjEsNjEsMzIsMzQsNjksMTEwLDExNiwxMDEsMTE0LDM0LDQxLDMyLDExNCwxMDEsMTE2LDExNywxMTQsMTEwLDU5LDEwLDMyLDMyLDMyLDMyLDMyLDMyLDExMSwxMTIsMTAxLDExMCw4NCw5NywxMTQsMTAzLDEwMSwxMTYsNDAsNDEsNTksMTAsMzIsMzIsMzIsMzIsMTI1LDQxLDU5LDEwLDMyLDMyLDYwLDQ3LDExNSw5OSwxMTQsMTA1LDExMiwxMTYsNjIsMTAsNjAsNDcsOTgsMTExLDEwMCwxMjEsNjIsMTAsNjAsNDcsMTA0LDExNiwxMDksMTA4LDYyXX1dfQ==";
+
+(async function () {
+    const loading = document.getElementById("loading");
+
+    const showError = message => {
+        loading.style.display = "grid";
+        loading.innerHTML = "<span></span>";
+        loading.querySelector("span").textContent = "Loading failed: " + message;
+    };
+
+    const fileURLs = new Map();
+
+    try {
+        const binary = atob(GAME_BASE64);
+        const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+        const pack = JSON.parse(new TextDecoder().decode(bytes));
+
+        if (!pack || !pack.zenopack || !pack.name || !Array.isArray(pack.files)) {
+            throw new Error("Invalid bundle structure");
+        }
+
+        for (const file of pack.files) {
+            if (!file || typeof file.path !== "string" || !Array.isArray(file.data)) {
+                throw new Error("Invalid file entry");
+            }
+
+            const path = file.path.replace(/\\/g, "/").replace(/^\/+/, "");
+            const segments = path.split("/");
+
+            if (!path || segments.includes("..") || fileURLs.has(path)) {
+                throw new Error("Unsafe or duplicate path: " + path);
+            }
+
+            const blob = new Blob(
+                [new Uint8Array(file.data)],
+                { type: file.mimeType || "application/octet-stream" }
+            );
+
+            fileURLs.set(path, URL.createObjectURL(blob));
+        }
+
+        const indexEntry = pack.files.find(
+            f => f.path.toLowerCase() === "index.html"
+        );
+
+        if (!indexEntry) {
+            throw new Error("Missing index.html");
+        }
+
+        function normalizePath(input) {
+            let value = String(input);
+
+            if (/^(blob:|data:|https?:|javascript:|mailto:|tel:|#|\/\/)/i.test(value)) {
+                return null;
+            }
+
+            value = value.split("#", 1)[0].split("?", 1)[0];
+
+            try {
+                value = decodeURIComponent(value);
+            } catch (_) {}
+
+            value = value.replace(/\\/g, "/");
+
+            if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+                try {
+                    value = new URL(value).pathname;
+                } catch (_) {
+                    return null;
+                }
+            }
+
+            const parts = [];
+
+            for (const part of value.split("/")) {
+                if (!part || part === ".") continue;
+
+                if (part === "..") {
+                    if (!parts.length) return null;
+                    parts.pop();
+                } else {
+                    parts.push(part);
+                }
+            }
+
+            let key = parts.join("/");
+
+            if (key === "archive_files.json") {
+                key = "archive/archive_files.json";
+            }
+
+            return key;
+        }
+
+        function findFileURL(input) {
+            const key = normalizePath(input);
+
+            if (!key) return null;
+            if (fileURLs.has(key)) return fileURLs.get(key);
+
+            const archivePos = key.lastIndexOf("archive/");
+
+            if (archivePos >= 0) {
+                const archiveKey = key.slice(archivePos);
+
+                if (fileURLs.has(archiveKey)) {
+                    return fileURLs.get(archiveKey);
+                }
+            }
+
+            const basename = key.split("/").pop();
+
+            if (fileURLs.has(basename)) {
+                return fileURLs.get(basename);
+            }
+
+            return null;
+        }
+
+        const virtualFiles = Object.fromEntries(fileURLs);
+
+        const bootstrap = `<script>
+        (() => {
+            const files = ${JSON.stringify(virtualFiles)};
+
+            function resolveAsset(input) {
+                let value = String(input);
+
+                if (/^(blob:|data:|https?:|javascript:|mailto:|tel:|#|\\/\\/)/i.test(value)) {
+                    return null;
+                }
+
+                value = value.split("#", 1)[0].split("?", 1)[0];
+
+                try {
+                    value = decodeURIComponent(value);
+                } catch (_) {}
+
+                value = value.replace(/\\\\/g, "/");
+
+                if (/^[a-z][a-z0-9+.-]*:\\/\\//i.test(value)) {
+                    try {
+                        value = new URL(value).pathname;
+                    } catch (_) {
+                        return null;
+                    }
+                }
+
+                const parts = [];
+
+                for (const part of value.split("/")) {
+                    if (!part || part === ".") continue;
+
+                    if (part === "..") {
+                        if (!parts.length) return null;
+                        parts.pop();
+                    } else {
+                        parts.push(part);
+                    }
+                }
+
+                let key = parts.join("/");
+
+                if (key === "archive_files.json") {
+                    key = "archive/archive_files.json";
+                }
+
+                if (files[key]) return files[key];
+
+                const archivePos = key.lastIndexOf("archive/");
+
+                if (archivePos >= 0 && files[key.slice(archivePos)]) {
+                    return files[key.slice(archivePos)];
+                }
+
+                const basename = key.split("/").pop();
+
+                return files[basename] || null;
+            }
+
+            const originalOpen = XMLHttpRequest.prototype.open;
+
+            XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+                const local = resolveAsset(url);
+                return originalOpen.call(this, method, local || url, ...rest);
+            };
+
+            if (window.fetch) {
+                const originalFetch = window.fetch.bind(window);
+
+                window.fetch = function(input, init) {
+                    const raw = input instanceof Request ? input.url : input;
+                    const local = resolveAsset(raw);
+
+                    return local
+                        ? originalFetch(local, init)
+                        : originalFetch(input, init);
+                };
+            }
+
+            const originalSetAttribute = Element.prototype.setAttribute;
+
+            Element.prototype.setAttribute = function(name, value) {
+                if (/^(src|href|poster)$/i.test(name)) {
+                    const local = resolveAsset(value);
+                    if (local) value = local;
+                }
+
+                return originalSetAttribute.call(this, name, value);
+            };
+
+            for (const Proto of [HTMLImageElement, HTMLAudioElement, HTMLVideoElement, HTMLSourceElement, HTMLScriptElement]) {
+                const desc = Object.getOwnPropertyDescriptor(Proto.prototype, "src");
+                if (desc && desc.get && desc.set) {
+                    Object.defineProperty(Proto.prototype, "src", {
+                        configurable: desc.configurable,
+                        enumerable: desc.enumerable,
+                        get: function() { return desc.get.call(this); },
+                        set: function(value) { desc.set.call(this, resolveAsset(value) || value); }
+                    });
+                }
+            }
+
+            const OrigAudio = window.Audio;
+            if (OrigAudio) {
+                window.Audio = function(src) {
+                    return new OrigAudio(src ? (resolveAsset(src) || src) : undefined);
+                };
+                window.Audio.prototype = OrigAudio.prototype;
+            }
+
+            const innerHtmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+            if (innerHtmlDesc && innerHtmlDesc.get && innerHtmlDesc.set) {
+                Object.defineProperty(Element.prototype, "innerHTML", {
+                    configurable: innerHtmlDesc.configurable,
+                    enumerable: innerHtmlDesc.enumerable,
+                    get: function() { return innerHtmlDesc.get.call(this); },
+                    set: function(value) {
+                        const rewritten = String(value).replace(
+                            /\\b(src|href|poster)\\s*=\\s*(["'])(.*?)\\2/gi,
+                            (m, attr, q, val) => {
+                                const local = resolveAsset(val);
+                                return local ? attr + "=" + q + local + q : m;
+                            }
+                        );
+                        innerHtmlDesc.set.call(this, rewritten);
+                    }
+                });
+            }
+
+            const scriptSrcDescriptor =
+                Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, "src");
+
+            if (
+                scriptSrcDescriptor &&
+                scriptSrcDescriptor.get &&
+                scriptSrcDescriptor.set
+            ) {
+                Object.defineProperty(HTMLScriptElement.prototype, "src", {
+                    configurable: scriptSrcDescriptor.configurable,
+                    enumerable: scriptSrcDescriptor.enumerable,
+
+                    get: function() {
+                        return scriptSrcDescriptor.get.call(this);
+                    },
+
+                    set: function(value) {
+                        const local = resolveAsset(value);
+                        scriptSrcDescriptor.set.call(this, local || value);
+                    }
+                });
+            }
+        })();
+        <\/script>`;
+
+        let gameHTML = new TextDecoder().decode(
+            new Uint8Array(indexEntry.data)
+        );
+
+        gameHTML = gameHTML.replace(
+            /\b(src|href|poster|data)\s*=\s*(["'])(.*?)\2/gi,
+            (match, attr, quote, value) => {
+                const local = findFileURL(value);
+                return local ? `${attr}=${quote}${local}${quote}` : match;
+            }
+        );
+
+        gameHTML = gameHTML.replace(
+            /url\(\s*(["']?)(?!data:|https?:|blob:|\/\/|#)([^)'"]+)\1\s*\)/gi,
+            (match, quote, path) => {
+                const local = findFileURL(path.trim());
+                return local ? `url("${local}")` : match;
+            }
+        );
+
+        gameHTML = gameHTML.replace(/,\s*minimal-ui|minimal-ui\s*,?/gi, "");
+
+        if (/<head\b[^>]*>/i.test(gameHTML)) {
+            gameHTML = gameHTML.replace(
+                /<head\b[^>]*>/i,
+                head => head + bootstrap
+            );
+        } else {
+            gameHTML = bootstrap + gameHTML;
+        }
+
+        document.getElementById("game-frame").srcdoc = gameHTML;
+        document.title = pack.name;
+        loading.style.display = "none";
+
+        console.info(
+            "Bundle loaded:",
+            pack.name,
+            "| Files:",
+            pack.files.length
+        );
+
+    } catch (error) {
+        console.error(error);
+        showError(error && error.message ? error.message : String(error));
+    }
+})();
+</script>
+</body>
+</html>
