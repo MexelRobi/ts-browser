@@ -1,4 +1,4 @@
-consst CDN =
+const CDN =
   'https://cdn.jsdelivr.net/npm/@ai-ecoverse/wasm-tailscale@latest/dist';
 
 importScripts(`${CDN}/wasm_exec.js`);
